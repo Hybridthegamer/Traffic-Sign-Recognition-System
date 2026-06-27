@@ -1,0 +1,345 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Smart Traffic Sign Recognition System</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: 'Segoe UI', sans-serif; background: #0f1117; color: #e2e8f0; min-height: 100vh; }
+
+    header { background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+             padding: 18px 32px; display: flex; align-items: center; gap: 16px;
+             border-bottom: 2px solid #1a73e8; }
+    header h1 { font-size: 1.4rem; font-weight: 700; color: #fff; }
+    header span { font-size: 0.85rem; color: #90cdf4; margin-left: auto; }
+
+    .container { max-width: 1200px; margin: 0 auto; padding: 24px 20px; }
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+    .card { background: #1a1f2e; border-radius: 12px; padding: 22px;
+            border: 1px solid #2d3748; }
+    .card h2 { font-size: 1rem; font-weight: 600; color: #90cdf4;
+               margin-bottom: 16px; display: flex; align-items: center; gap: 8px; }
+
+    /* Upload zone */
+    .upload-zone { border: 2px dashed #4a5568; border-radius: 10px; padding: 32px;
+                   text-align: center; cursor: pointer; transition: border-color .2s; }
+    .upload-zone:hover, .upload-zone.drag { border-color: #1a73e8; background: #1e2840; }
+    .upload-zone input { display: none; }
+    .upload-zone p { color: #a0aec0; font-size: 0.9rem; margin-top: 8px; }
+    .btn { padding: 10px 22px; border: none; border-radius: 8px; font-size: 0.9rem;
+           font-weight: 600; cursor: pointer; transition: all .2s; display: inline-flex;
+           align-items: center; gap: 6px; }
+    .btn-primary { background: #1a73e8; color: #fff; }
+    .btn-primary:hover { background: #1557b0; }
+    .btn-primary:disabled { opacity: .5; cursor: not-allowed; }
+
+    /* Result panel */
+    #result-panel { display: none; }
+    .result-header { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; }
+    .certainty-badge { padding: 4px 14px; border-radius: 20px; font-size: 0.8rem;
+                       font-weight: 700; }
+    .HIGH      { background: #1a4731; color: #48bb78; }
+    .MEDIUM    { background: #4a2d0a; color: #f6ad55; }
+    .LOW       { background: #4a1a1a; color: #fc8181; }
+    .VERY_LOW  { background: #3b1f4a; color: #d6bcfa; }
+
+    .metric-row { display: flex; justify-content: space-between; padding: 8px 0;
+                  border-bottom: 1px solid #2d3748; font-size: 0.88rem; }
+    .metric-row:last-child { border-bottom: none; }
+    .metric-label { color: #a0aec0; }
+    .metric-value { font-weight: 600; color: #e2e8f0; }
+
+    .bar-wrap { height: 8px; background: #2d3748; border-radius: 4px; overflow: hidden;
+                margin-top: 4px; }
+    .bar-fill { height: 100%; background: #1a73e8; border-radius: 4px;
+                transition: width .5s ease; }
+
+    /* Top-5 */
+    .top5 { margin-top: 14px; }
+    .top5 h3 { font-size: 0.85rem; color: #718096; margin-bottom: 8px; }
+    .top5-item { display: flex; align-items: center; gap: 8px;
+                 padding: 6px 0; font-size: 0.82rem; }
+    .top5-rank { width: 20px; color: #718096; }
+    .top5-name { flex: 1; }
+    .top5-prob { color: #90cdf4; font-weight: 600; width: 48px; text-align: right; }
+
+    /* Annotated image */
+    #annotated-img { width: 100%; border-radius: 8px; margin-top: 12px;
+                     border: 1px solid #2d3748; display: none; }
+
+    /* Webcam */
+    #webcam-feed { width: 100%; border-radius: 8px; border: 1px solid #1a73e8; }
+
+    /* Metrics */
+    .metrics-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+    .metric-stat { background: #0f1117; border-radius: 8px; padding: 14px;
+                   text-align: center; }
+    .metric-stat .val { font-size: 1.8rem; font-weight: 700; color: #1a73e8; }
+    .metric-stat .lbl { font-size: 0.75rem; color: #718096; margin-top: 4px; }
+
+    /* History table */
+    .history-table { width: 100%; border-collapse: collapse; font-size: 0.82rem; }
+    .history-table th { background: #0f1117; padding: 8px 10px; text-align: left;
+                        color: #718096; font-weight: 600; }
+    .history-table td { padding: 8px 10px; border-bottom: 1px solid #2d3748; }
+    .history-table tr:hover td { background: #252d3e; }
+
+    /* Spinner */
+    .spinner { display: none; width: 20px; height: 20px; border: 3px solid #4a5568;
+               border-top-color: #1a73e8; border-radius: 50%;
+               animation: spin .7s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); }}
+
+    /* Tabs */
+    .tabs { display: flex; gap: 4px; margin-bottom: 18px; }
+    .tab { padding: 8px 18px; border-radius: 8px 8px 0 0; cursor: pointer;
+           font-size: 0.88rem; border: 1px solid #2d3748; border-bottom: none;
+           background: #0f1117; color: #718096; transition: all .2s; }
+    .tab.active { background: #1a1f2e; color: #e2e8f0; border-color: #1a73e8;
+                  border-bottom: 1px solid #1a1f2e; }
+
+    @media (max-width: 768px) { .grid { grid-template-columns: 1fr; }
+                                .metrics-grid { grid-template-columns: 1fr 1fr; } }
+  </style>
+</head>
+<body>
+<header>
+  <svg width="32" height="32" viewBox="0 0 32 32" fill="none">
+    <rect width="32" height="32" rx="8" fill="#1a73e8"/>
+    <path d="M8 22L16 10L24 22H8Z" fill="white" opacity="0.9"/>
+    <circle cx="16" cy="18" r="3" fill="#fff"/>
+  </svg>
+  <h1>Smart Traffic Sign Recognition System</h1>
+  <span>CNN + Fuzzy Logic | Final Year Project</span>
+</header>
+
+<div class="container">
+
+  <!-- Metrics bar -->
+  <div class="card" style="margin-bottom:20px;" id="metrics-card">
+    <h2>📊 Model Performance Metrics</h2>
+    <div class="metrics-grid" id="metrics-grid">
+      <div class="metric-stat"><div class="val" id="m-acc">—</div><div class="lbl">Test Accuracy</div></div>
+      <div class="metric-stat"><div class="val" id="m-top5">—</div><div class="lbl">Top-5 Accuracy</div></div>
+      <div class="metric-stat"><div class="val" id="m-loss">—</div><div class="lbl">Test Loss</div></div>
+    </div>
+  </div>
+
+  <div class="tabs">
+    <div class="tab active" onclick="switchTab('upload', this)">🖼 Image Upload</div>
+    <div class="tab" onclick="switchTab('webcam', this)">📷 Live Webcam</div>
+    <div class="tab" onclick="switchTab('history', this)">📋 History</div>
+  </div>
+
+  <!-- Upload tab -->
+  <div id="tab-upload">
+    <div class="grid">
+      <div class="card">
+        <h2>🔍 Classify Traffic Sign</h2>
+        <div class="upload-zone" id="drop-zone" onclick="document.getElementById('file-input').click()"
+             ondragover="handleDrag(event)" ondragleave="endDrag(event)" ondrop="handleDrop(event)">
+          <input type="file" id="file-input" accept=".png,.jpg,.jpeg,.ppm,.bmp" onchange="handleFile(this.files[0])"/>
+          <svg width="48" height="48" viewBox="0 0 48 48" fill="none" style="margin:0 auto 12px;">
+            <circle cx="24" cy="24" r="23" stroke="#4a5568" stroke-width="2"/>
+            <path d="M24 14v14M17 21l7-7 7 7" stroke="#718096" stroke-width="2.5" stroke-linecap="round"/>
+          </svg>
+          <p>Drag &amp; drop or click to upload a traffic sign image</p>
+          <p style="margin-top:4px;font-size:0.78rem;color:#4a5568">PNG · JPG · PPM · BMP</p>
+        </div>
+        <div style="display:flex;align-items:center;gap:12px;margin-top:14px;">
+          <button class="btn btn-primary" id="classify-btn" onclick="classifyImage()" disabled>
+            <span class="spinner" id="spinner"></span>
+            Classify Sign
+          </button>
+          <span id="file-name" style="font-size:0.85rem;color:#a0aec0;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"></span>
+        </div>
+        <img id="preview-img" style="width:100%;border-radius:8px;margin-top:14px;display:none;border:1px solid #2d3748;" alt="Preview"/>
+      </div>
+
+      <div class="card" id="result-panel">
+        <h2>✅ Classification Result</h2>
+        <div class="result-header">
+          <h3 id="res-class" style="font-size:1rem;flex:1;"></h3>
+          <span class="certainty-badge" id="cert-badge"></span>
+        </div>
+
+        <div class="metric-row">
+          <span class="metric-label">CNN Confidence</span>
+          <span class="metric-value" id="res-cnn-conf">—</span>
+        </div>
+        <div class="bar-wrap"><div class="bar-fill" id="bar-cnn" style="width:0%;"></div></div>
+
+        <div class="metric-row" style="margin-top:10px;">
+          <span class="metric-label">Fuzzy Refined Confidence</span>
+          <span class="metric-value" id="res-fuzzy-conf">—</span>
+        </div>
+        <div class="bar-wrap"><div class="bar-fill" id="bar-fuzzy" style="width:0%;background:#48bb78;"></div></div>
+
+        <div class="metric-row" style="margin-top:10px;">
+          <span class="metric-label">Image Quality</span>
+          <span class="metric-value" id="res-quality">—</span>
+        </div>
+        <div class="bar-wrap"><div class="bar-fill" id="bar-quality" style="width:0%;background:#f6ad55;"></div></div>
+
+        <div class="top5">
+          <h3>Top-5 Predictions</h3>
+          <div id="top5-list"></div>
+        </div>
+
+        <img id="annotated-img" alt="Annotated result"/>
+      </div>
+    </div>
+  </div>
+
+  <!-- Webcam tab -->
+  <div id="tab-webcam" style="display:none;">
+    <div class="card">
+      <h2>📷 Live Traffic Sign Recognition</h2>
+      <p style="color:#718096;font-size:0.85rem;margin-bottom:14px;">
+        Live webcam feed with real-time CNN + Fuzzy classification overlay.
+        Requires a connected camera and trained model.
+      </p>
+      <img id="webcam-feed" src="/video_feed" alt="Webcam feed" class="webcam-feed"/>
+    </div>
+  </div>
+
+  <!-- History tab -->
+  <div id="tab-history" style="display:none;">
+    <div class="card">
+      <h2>📋 Recent Predictions</h2>
+      <div style="overflow-x:auto;">
+        <table class="history-table">
+          <thead>
+            <tr>
+              <th>Time</th><th>File</th><th>Sign</th>
+              <th>CNN %</th><th>Fuzzy %</th><th>Certainty</th><th>Quality %</th>
+            </tr>
+          </thead>
+          <tbody id="history-tbody"></tbody>
+        </table>
+      </div>
+      <button class="btn btn-primary" style="margin-top:14px;font-size:0.82rem;" onclick="loadHistory()">⟳ Refresh</button>
+    </div>
+  </div>
+
+</div>
+
+<script>
+let selectedFile = null;
+
+// ── Metrics on load ────────────────────────────────────────────────────────
+fetch('/metrics').then(r => r.json()).then(d => {
+  if (d.test_accuracy) {
+    document.getElementById('m-acc').textContent  = (d.test_accuracy * 100).toFixed(1) + '%';
+    document.getElementById('m-top5').textContent = (d.top5_accuracy * 100).toFixed(1) + '%';
+    document.getElementById('m-loss').textContent = d.test_loss.toFixed(4);
+  }
+}).catch(() => {});
+
+// ── Tabs ──────────────────────────────────────────────────────────────────
+function switchTab(name, el) {
+  ['upload','webcam','history'].forEach(t =>
+    document.getElementById('tab-' + t).style.display = 'none'
+  );
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.getElementById('tab-' + name).style.display = '';
+  el.classList.add('active');
+  if (name === 'history') loadHistory();
+}
+
+// ── File handling ─────────────────────────────────────────────────────────
+function handleFile(file) {
+  if (!file) return;
+  selectedFile = file;
+  document.getElementById('file-name').textContent = file.name;
+  document.getElementById('classify-btn').disabled = false;
+  const reader = new FileReader();
+  reader.onload = e => {
+    const img = document.getElementById('preview-img');
+    img.src = e.target.result; img.style.display = 'block';
+  };
+  reader.readAsDataURL(file);
+}
+
+function handleDrag(e) { e.preventDefault(); document.getElementById('drop-zone').classList.add('drag'); }
+function endDrag(e)    { document.getElementById('drop-zone').classList.remove('drag'); }
+function handleDrop(e) { e.preventDefault(); endDrag(e); handleFile(e.dataTransfer.files[0]); }
+
+// ── Classify ──────────────────────────────────────────────────────────────
+function classifyImage() {
+  if (!selectedFile) return;
+  const btn = document.getElementById('classify-btn');
+  const spin = document.getElementById('spinner');
+  btn.disabled = true; spin.style.display = 'inline-block';
+
+  const fd = new FormData();
+  fd.append('file', selectedFile);
+
+  fetch('/predict', { method: 'POST', body: fd })
+    .then(r => r.json())
+    .then(d => {
+      spin.style.display = 'none'; btn.disabled = false;
+      if (d.error) { alert(d.error); return; }
+      showResult(d);
+    })
+    .catch(err => { spin.style.display = 'none'; btn.disabled = false; alert('Error: ' + err); });
+}
+
+function showResult(d) {
+  const panel = document.getElementById('result-panel');
+  panel.style.display = 'block';
+
+  document.getElementById('res-class').textContent = d.class_name;
+
+  const badge = document.getElementById('cert-badge');
+  badge.textContent = d.certainty_label;
+  badge.className = 'certainty-badge ' + d.certainty_label;
+
+  document.getElementById('res-cnn-conf').textContent   = d.cnn_confidence + '%';
+  document.getElementById('res-fuzzy-conf').textContent = d.refined_confidence + '%';
+  document.getElementById('res-quality').textContent    = d.image_quality + '%';
+
+  document.getElementById('bar-cnn').style.width    = d.cnn_confidence + '%';
+  document.getElementById('bar-fuzzy').style.width  = d.refined_confidence + '%';
+  document.getElementById('bar-quality').style.width= d.image_quality + '%';
+
+  const top5 = document.getElementById('top5-list');
+  top5.innerHTML = d.top5.map((p, i) =>
+    `<div class="top5-item">
+       <span class="top5-rank">${i+1}.</span>
+       <span class="top5-name">${p.class_name}</span>
+       <span class="top5-prob">${(p.probability*100).toFixed(1)}%</span>
+     </div>`
+  ).join('');
+
+  if (d.annotated_image) {
+    const img = document.getElementById('annotated-img');
+    img.src = d.annotated_image; img.style.display = 'block';
+  }
+}
+
+// ── History ───────────────────────────────────────────────────────────────
+function loadHistory() {
+  fetch('/history').then(r => r.json()).then(rows => {
+    const tbody = document.getElementById('history-tbody');
+    if (!rows.length) {
+      tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;color:#718096;padding:20px">No predictions yet</td></tr>';
+      return;
+    }
+    tbody.innerHTML = rows.map(r =>
+      `<tr>
+        <td>${r.timestamp}</td>
+        <td style="max-width:120px;overflow:hidden;text-overflow:ellipsis">${r.filename}</td>
+        <td>${r.class_name}</td>
+        <td>${r.cnn_confidence}%</td>
+        <td>${r.refined_confidence}%</td>
+        <td><span class="certainty-badge ${r.certainty_label}">${r.certainty_label}</span></td>
+        <td>${r.image_quality}%</td>
+       </tr>`
+    ).join('');
+  });
+}
+</script>
+</body>
+</html>
